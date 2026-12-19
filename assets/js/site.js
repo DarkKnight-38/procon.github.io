@@ -305,24 +305,154 @@
     });
   });
 
-  /* ---------- Reveal on scroll ----------
-     Content is visible by default. Only elements below the first screen fade in, and a
-     timer reveals anything left, so the effect can never keep content hidden. */
-  if (!reduceMotion && "IntersectionObserver" in window) {
-    var rev = $$(".reveal").filter(function (el) { return el.getBoundingClientRect().top > window.innerHeight; });
-    if (rev.length) {
-      rev.forEach(function (el) { el.classList.add("reveal--pending"); });
-      document.documentElement.classList.add("reveal-ready");
-      var rio = new IntersectionObserver(function (entries) {
-        entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("is-in"); rio.unobserve(en.target); } });
-      }, { rootMargin: "0px 0px -5% 0px" });
-      rev.forEach(function (el) { rio.observe(el); });
-      var revealAll = function () { rev.forEach(function (el) { el.classList.add("is-in"); }); };
-      setTimeout(revealAll, 4000);
-      window.addEventListener("beforeprint", revealAll);
-      document.addEventListener("focusin", function (e) { var r = e.target.closest && e.target.closest(".reveal"); if (r) r.classList.add("is-in"); });
+  /* ---------- Scroll reveal (v7) ----------
+     Content is visible by default (no JS, reduced motion, no IntersectionObserver).
+     With JS, items resolve from a slight blur and offset as they scroll into view, and
+     reset once fully out of view:
+     headings and text rise slightly, split columns and side panels slide in from their
+     own side, grid cards rise in a short stagger. Carousels, the header and heroes are
+     left alone. Anything focused or printed is shown at once. */
+  (function () {
+    if (reduceMotion || !("IntersectionObserver" in window)) return;
+    var SKIP = ".carousel, .build3d__layout, .site-header, .mobile-menu, .pillnav, .hero, .page-hero, .cs-hero, .proof-wrap, .site-footer, .lightbox";
+    var picks = [];
+    var narrow = window.innerWidth < 700;
+    function add(el, kind, delay) {
+      if (!el || el.__rv || el.closest(SKIP)) return;
+      if (narrow) kind = "up"; // no sideways movement on small screens
+      el.__rv = { kind: kind, delay: delay || 0 }; picks.push(el);
     }
-  }
+    $$(".split").forEach(function (sp) {
+      var kids = Array.prototype.slice.call(sp.children);
+      kids.forEach(function (k, i) { add(k, kids.length > 1 ? (i === 0 ? "left" : "right") : "up"); });
+    });
+    $$(".side-panel, .glance").forEach(function (el) { add(el, "right"); });
+    $$(".grid-2").forEach(function (g) {
+      Array.prototype.slice.call(g.children).forEach(function (k, i) { add(k, i % 2 ? "right" : "left"); });
+    });
+    $$(".cap-grid, .grid-3, .grid-4, .reason-list, .steps, .icon-row, .fact-cards, .stages__grid").forEach(function (g) {
+      Array.prototype.slice.call(g.children).forEach(function (k) { add(k, "up"); });
+    });
+    $$(".timeline > li").forEach(function (li) { add(li, "left"); });
+    $$(".section-head, .cs-section, .reveal, .cta-band__inner, .epc__step, .reason-row, .compare__box, .person, .office, .story-panel, .org, .media, .prev-next").forEach(function (el) { add(el, "up"); });
+    // never animate an item inside another animated item
+    picks = picks.filter(function (el) {
+      for (var n = el.parentElement; n; n = n.parentElement) if (n.__rv) return false;
+      return true;
+    });
+    // Repeating reveal: an item eases in each time it scrolls into view, and slips back to
+    // its offset once it has fully left the screen (so the reset itself is never seen).
+    var vh = window.innerHeight;
+    function settle(el) {
+      clearTimeout(el.__rvT);
+      el.__rvT = setTimeout(function () { el.classList.remove("rv-wait", "rv-in", "rv-now"); el.style.removeProperty("--rv-d"); }, 800 + el.__rv.delay);
+    }
+    function show(el, delay) {
+      if (!el.classList.contains("rv-wait") || el.classList.contains("rv-in")) return;
+      el.__rv.delay = delay || 0;
+      if (delay) el.style.setProperty("--rv-d", delay + "ms"); else el.style.removeProperty("--rv-d");
+      el.classList.add("rv-in");
+      settle(el); // afterwards the item is back to normal, so card hover effects are untouched
+    }
+    function hide(el) {
+      clearTimeout(el.__rvT);
+      el.classList.remove("rv-in", "rv-now");
+      el.style.removeProperty("--rv-d");
+      el.classList.add("rv-wait");
+    }
+    picks.forEach(function (el) {
+      el.setAttribute("data-rv", el.__rv.kind);
+      if (el.getBoundingClientRect().top > vh * 0.98) el.classList.add("rv-wait"); // below the first screen
+    });
+    var io = new IntersectionObserver(function (entries) {
+      // items arriving together resolve in reading order, 60 ms apart (at most 300 ms)
+      var batch = [];
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) hide(en.target);
+        else if (en.intersectionRatio >= 0.1 || en.intersectionRect.height >= 100) batch.push(en);
+      });
+      batch.sort(function (a, b) { return (a.boundingClientRect.top - b.boundingClientRect.top) || (a.boundingClientRect.left - b.boundingClientRect.left); });
+      batch.forEach(function (en, i) { show(en.target, Math.min(i, 5) * 60); });
+    }, { threshold: [0, 0.02, 0.05, 0.1, 0.2, 0.4] });
+    picks.forEach(function (el) { io.observe(el); });
+    var showAll = function () { picks.forEach(show); };
+    window.addEventListener("beforeprint", showAll);
+    document.addEventListener("focusin", function (e) {
+      // keyboard focus never lands on blurred content: reveal at once, without the fade
+      for (var n = e.target; n && n !== document; n = n.parentNode) if (n.classList && n.classList.contains("rv-wait")) { n.classList.add("rv-now"); show(n); break; }
+    });
+  })();
+
+  /* ---------- Header pill (v8) ----------
+     The pill marks the current page only. It is measured after the web font has loaded,
+     re-measured whenever the navigation changes size (ResizeObserver, resize, fonts,
+     back/forward cache), and never follows hover, focus or the Capabilities dropdown,
+     so it cannot jump or drift. Arriving from another page, it glides from the item
+     that was current there. If it cannot be measured, it stays hidden and the current
+     link keeps its own static highlight (CSS), so the indicator is never misplaced. */
+  (function () {
+    var nav = $("[data-navpill]"); if (!nav) return;
+    var pill = $(".nav__pill", nav); if (!pill) return;
+    var current = $$(":scope > ul > li > a, :scope > ul > li > .nav__toggle", nav).filter(function (el) {
+      return el.getAttribute("aria-current") === "page" || el.parentNode.classList.contains("is-current");
+    })[0] || null;
+    var KEY = "procon-navpill";
+    var last = null; // last rect we applied, to skip no-op updates
+
+    function measure() {
+      if (!current || !nav.offsetWidth || !current.offsetWidth) return null;
+      var n = nav.getBoundingClientRect(), r = current.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      return { x: r.left - n.left - nav.clientLeft, y: r.top - n.top - nav.clientTop, w: r.width, h: r.height }; // pill is placed inside the nav's border
+    }
+    function apply(m, animate) {
+      nav.classList.toggle("nav--still", !animate || reduceMotion);
+      pill.style.width = m.w + "px"; pill.style.height = m.h + "px";
+      pill.style.transform = "translate(" + m.x.toFixed(2) + "px," + m.y.toFixed(2) + "px)";
+      last = m;
+    }
+    function off() { nav.classList.remove("nav--pill"); pill.style.opacity = "0"; last = null; }
+    function on() { pill.style.opacity = "1"; nav.classList.add("nav--pill"); }
+    function sync(animate) {
+      var m = measure();
+      if (!m) { off(); return; }
+      if (last && Math.abs(last.x - m.x) < 0.5 && Math.abs(last.w - m.w) < 0.5 && Math.abs(last.y - m.y) < 0.5 && Math.abs(last.h - m.h) < 0.5) return;
+      apply(m, animate);
+      on();
+    }
+
+    // remember where the pill rests, for the next page's glide
+    $$(":scope > ul > li > a", nav).forEach(function (a) {
+      a.addEventListener("click", function () {
+        try { if (last && a !== current) sessionStorage.setItem(KEY, JSON.stringify({ x: last.x, y: last.y, w: last.w, h: last.h, vw: window.innerWidth })); } catch (e) {}
+      });
+    });
+
+    function start() {
+      var prev = null;
+      try { prev = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (e) {}
+      var m = measure();
+      if (!m) { off(); return; }
+      if (prev && !reduceMotion && prev.vw === window.innerWidth && Math.abs(prev.h - m.h) < 2) {
+        apply(prev, false); on();
+        void pill.offsetWidth; // commit the start position before gliding
+        requestAnimationFrame(function () { requestAnimationFrame(function () { last = null; sync(true); }); });
+      } else { apply(m, false); on(); }
+      requestAnimationFrame(function () { nav.classList.remove("nav--still"); });
+    }
+
+    // wait for the web font so the first measurement is the final one (max 600 ms)
+    var started = false;
+    function go() { if (started) return; started = true; start(); }
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(go); setTimeout(go, 600); } else go();
+
+    var queued = false;
+    function later() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; if (started) sync(false); }); }
+    if ("ResizeObserver" in window) { var ro = new ResizeObserver(later); ro.observe(nav); if (current) ro.observe(current); }
+    window.addEventListener("resize", later);
+    window.addEventListener("pageshow", function (e) { if (e.persisted) { last = null; later(); } });
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", later);
+  })();
 
   /* =====================================================================
      Effects (v4): odometers, depth carousel, gliding pills, particle grid.

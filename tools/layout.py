@@ -61,12 +61,22 @@ CAPS = [
 ]
 
 NAV = [
+    ("home", "Home"),
     ("about", "About"),
     ("capabilities", "Capabilities"),
-    ("projects", "Projects"),
-    ("process", "Our Process"),
+    ("process", "Process"),
     ("why-procon", "Why Procon"),
+    ("projects", "Projects"),
+    ("contact", "Contact"),
 ]
+
+
+def nav_href(p, key):
+    return p.url("" if key == "home" else key)
+
+
+def nav_is_current(p, key):
+    return p.current == key or (key == "home" and p.key == "")
 
 ICONS = {
     "cap-civil-infrastructure": '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 27h26"/><path d="M7 27v-6h18v6"/><path d="M12 21v-7h8v7"/><path d="M16 14V5"/><path d="M13 8h6"/><path d="M10 24h2M15 24h2M20 24h2" stroke-width="1.5"/></svg>',
@@ -91,6 +101,39 @@ ICONS = {
 }
 
 
+# ---- v6: extra line icons, same 24-unit grid and 2px stroke as the set above ----
+def _ic(body):
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' + body + '</svg>'
+
+ICONS.update({
+    "flag": _ic('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
+    "drawing": _ic('<path d="M4 3h11l5 5v13H4z"/><path d="M15 3v5h5"/><path d="M8 17l3-6 3 4 2-2"/>'),
+    "box": _ic('<path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>'),
+    "crane": _ic('<path d="M6 21V4"/><path d="M3 21h8"/><path d="M6 4l14 3H6"/><path d="M17 7v5"/><path d="M15.5 12h3v2.5h-3z"/><path d="M6 9l4-2M6 13l4-2" stroke-width="1.5"/>'),
+    "bolt": _ic('<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'),
+    "test": _ic('<path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>'),
+    "key": _ic('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>'),
+    "building": _ic('<path d="M4 21V5l8-3v19"/><path d="M12 9h8v12"/><path d="M2 21h20"/><path d="M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2"/>'),
+    "tag": _ic('<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
+    "pin": _ic('<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>'),
+    "shovel": _ic('<path d="M14 10L4 20"/><path d="M13 5l6 6-3 3a4 4 0 0 1-6-6z"/><path d="M3 19l2 2"/>'),
+    "status": _ic('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>'),
+    "scope": _ic('<path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="15" r="2"/>'),
+})
+
+# One icon style everywhere: round line ends and joins on every inline icon.
+for _k, _v in list(ICONS.items()):
+    if 'stroke-linecap' not in _v:
+        ICONS[_k] = _v.replace('<svg ', '<svg stroke-linecap="round" stroke-linejoin="round" ', 1)
+
+
+# Where the site lives on its web server. The 404 page is served for any missing address,
+# so it links to the site from this fixed path. GitHub Pages project site:
+# darkknight-38.github.io/procon.github.io/  ->  "/procon.github.io/".
+# Change to "/" when the site moves to its own domain (for example www.proconwow.in).
+BASE_PATH = "/procon.github.io/"
+
+
 class Page:
     """Holds the output path of one page and builds relative links from it."""
 
@@ -108,13 +151,13 @@ class Page:
 
     def asset(self, path):
         if self.absolute:
-            return "/assets/" + path
+            return BASE_PATH + "assets/" + path
         rel = posixpath.relpath("assets/" + path, self.dir or ".")
         return rel
 
     def url(self, key, anchor=""):
         if self.absolute:
-            href = "/" + (key + "/" if key else "")
+            href = BASE_PATH + (key + "/" if key else "")
         else:
             target_dir = key or "."
             rel = posixpath.relpath(target_dir, self.dir or ".")
@@ -160,7 +203,7 @@ def dropdown(p):
 def nav_items(p, with_dropdown=True):
     out = []
     for key, label in NAV:
-        is_cur = p.current == key
+        is_cur = nav_is_current(p, key)
         if key == "capabilities" and with_dropdown:
             cls = ' class="has-dropdown is-current"' if is_cur else ' class="has-dropdown"'
             out.append(
@@ -169,7 +212,7 @@ def nav_items(p, with_dropdown=True):
             )
         else:
             cur = ' aria-current="page"' if is_cur else ""
-            out.append(f'<li><a href="{p.url(key)}"{cur}>{label}</a></li>')
+            out.append(f'<li><a href="{nav_href(p, key)}"{cur}>{label}</a></li>')
     return "".join(out)
 
 
@@ -179,7 +222,7 @@ def header(p):
 <header class="site-header">
   <div class="container site-header__bar">
     <a class="brand" href="{p.url('')}">{logo(p)}</a>
-    <nav class="nav" aria-label="Main"><ul>{nav_items(p)}</ul></nav>
+    <nav class="nav" aria-label="Main" data-navpill><span class="nav__pill" aria-hidden="true"></span><ul>{nav_items(p)}</ul></nav>
     <a class="header-phone" href="tel:{s['phone_tel']}">{s['phone_display']}</a>
     <a class="btn btn--primary header-cta" href="{p.url('contact')}">Discuss Your Project</a>
     <div class="mobile-actions">
@@ -202,10 +245,8 @@ def mobile_menu(p):
                 f'<div class="sub" id="mm-caps"><a href="{p.url("capabilities")}">All capabilities</a>{caps}</div></li>'
             )
         else:
-            cur = ' aria-current="page"' if p.current == key else ""
-            items.append(f'<li><a href="{p.url(key)}"{cur}>{label}</a></li>')
-    cur = ' aria-current="page"' if p.current == "contact" else ""
-    items.append(f'<li><a href="{p.url("contact")}"{cur}>Contact</a></li>')
+            cur = ' aria-current="page"' if nav_is_current(p, key) else ""
+            items.append(f'<li><a href="{nav_href(p, key)}"{cur}>{label}</a></li>')
     return f"""<div class="mobile-menu" id="mobile-menu" role="dialog" aria-modal="true" aria-label="Menu">
   <div class="mobile-menu__top">
     <a href="{p.url('')}">{logo(p)}</a>
@@ -249,7 +290,6 @@ def footer(p):
       <li><address>Registered office:<br>{'<br>'.join(s['reg_office'])}</address></li>
     </ul></div>
   </div>
-  <div class="footer-band"><div class="footer-band__navy"></div><a class="footer-band__orange" href="https://{s['web']}">{s['web']}</a></div>
   <div class="footer-bottom"><div class="container">
     <span>© <span data-year>2026</span> Procon Infra LLP. All rights reserved.</span>
     <span><a href="{p.url('privacy')}">Privacy</a> · Part of Royal Fab Group</span>

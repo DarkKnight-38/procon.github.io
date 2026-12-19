@@ -33,6 +33,16 @@ Styles: `assets/css/site.css` (brand tokens at the top). Behaviour: `assets/js/s
 - **Particle grid:** homepage hero (light blue on navy) and every inner-page hero (faint navy on mist). Always drawn as a still structural grid; the scatter-and-settle animation runs only for mouse users without reduced motion on capable devices, and only while particles are moving. Without JavaScript the blueprint grid and frame drawing remain.
 - **Previewing motion:** if your computer has animations turned off (Windows: Settings > Accessibility > Visual effects > Animation effects), the site shows everything still, on purpose. To preview the animations anyway, add `?motion=on` to the address (for example `index.html?motion=on`); it lasts for that browser tab. `?motion=auto` goes back to following the computer setting.
 
+
+### Design refinements (v6)
+- **Rounded edges:** one small scale used everywhere: 4px (tags), 6px (buttons, fields, icon tiles), 10px (cards, panels, dropdown), 16px (closing call-to-action panels). Pills use full rounding.
+- **Header pill:** a rounded pill sits behind the current page link and glides to whichever link is hovered, focused or tapped (all links, including Home and Contact, sit inside one rounded bar; the phone number is in the footer, contact page and mobile header). When you follow a link, it glides from the old page's item to the new one. Without JavaScript the current link still shows a static pill. No gliding with reduced motion.
+- **Scroll reveal:** items ease in each time they scroll into view, and slip back to their offset once fully off screen, so they animate again when you scroll back. Text and headings rise slightly, split columns and side panels slide in from their own side (desktop only), and grid cards rise in a short stagger. Carousels, heroes and the header are never animated. Without JavaScript, or with reduced motion, everything is simply visible.
+- **Icons:** one line style (2px stroke, round ends) for capabilities, process stages, step lists and project facts.
+- **Project pages:** hero lead with a capability line drawing (or the approved photo when photos are switched on), key facts with icons, then Challenge, Scope (with "How it was delivered") and Outcome.
+- **Photos:** when switched on, every photo uses the same crop ratios, 10px corners, a slight saturation and contrast adjustment and a soft navy shade at the bottom.
+- **Closing call to action:** a raised deep-navy panel with an orange top edge that bridges the page and the footer.
+
 ## Photos that would improve the site
 1. Homepage hero: a wide photo of a completed Procon or Metalscope project (at least 2400px wide).
 2. Each project: 3 to 6 site photos (exterior, steel frame during erection, interior), plus confirmed location.
@@ -51,3 +61,16 @@ Styles: `assets/css/site.css` (brand tokens at the top). Behaviour: `assets/js/s
 8. **Metalscope India.** Facility capacity, area and certifications.
 9. **Bridges.** The visiting card lists bridges as a service; the site does not mention them until confirmed.
 10. **Privacy notice.** Draft text in `privacy/`; review before launch.
+
+### Homepage construction model
+- **Where:** homepage, right after "One team from first drawing to final handover". Files: `assets/js/build3d.js` (renderer and model, no libraries), styles under "Scroll-built concept building" in `assets/css/site.css`, markup and stage texts in `build3d_section()` in `tools/build.py`.
+- **How it works:** the five stage texts scroll beside a sticky model view. As each one passes the reading line, more of the building appears and the progress bar fills. Clicking a stage in the bar scrolls to it. Rotate turns the view 45 degrees (the arrow keys work on the button, and you can drag the model sideways). Blueprint switches to a line drawing on navy.
+- **Fallbacks:** without JavaScript the stage texts show as a list next to a still picture (`assets/img/build3d/complete.png`). With reduced motion the model updates without any drop-in or turning animation.
+- **Picture:** after changing the model, run `python3 tools/render_build3d_fallback.py .` from the site folder to redraw the still picture (needs Playwright and Chrome).
+- The model is an illustrative concept, not a depiction of a real Procon project.
+
+### Header pill
+- The pill marks the current page only. It never follows hover, focus or the dropdown. It is measured after the font loads and re-measured whenever the navigation changes size. When you arrive from another page it glides from the old item. If it can't be measured it stays hidden and the current link keeps its own white highlight.
+
+### Scroll reveal (blur-in)
+- One reveal system for the whole site: headings, text blocks, cards, steps, panels and images resolve from a slight blur (6px, 4px on phones) and a small offset. Items arriving together follow each other 60 ms apart. They replay when scrolled back into view. Keyboard focus reveals an item at once. With reduced motion or without JavaScript nothing is blurred or hidden.

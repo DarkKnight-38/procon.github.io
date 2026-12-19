@@ -7,7 +7,7 @@ Edit text in content.py and in the page functions below, then run again.
 import os
 import sys
 
-from layout import (CAPS, ICONS, PHOTOS, SITE, Page, breadcrumb, cta_band, enquiry_form,
+from layout import (asset_version, CAPS, ICONS, PHOTOS, SITE, Page, breadcrumb, cta_band, enquiry_form,
                     img, page_hero, write)
 from content import PROCESS, PROJECTS, REASONS, STAGES
 
@@ -152,6 +152,56 @@ HERO_FRAME_SVG = """<svg class="hero__frame" viewBox="0 0 640 420" fill="none" a
 
 
 # ---------------------------------------------------------------- Home
+BUILD_STAGES = [
+    ("Civil works", "Setting out, isolated footings, plinth beams and a level industrial floor slab."),
+    ("Steel erection", "Columns and portal frames are erected bay by bay, with crane girders and bracing for stability."),
+    ("Envelope and floors", "Purlins, roof sheeting and wall cladding close the building, and deck slabs form the annex floors."),
+    ("MEP and utilities", "Representative services: HVAC ducting, cable trays, fire protection mains and a utility yard."),
+    ("Commissioning", "The completed facility, with an overhead crane, external paving and landscaping in place."),
+]
+
+
+def build3d_section(p):
+    """Scroll-built concept building. Works as a plain stage list and picture without JS."""
+    n = len(BUILD_STAGES)
+    stages = "".join(
+        f'<li class="build3d__step" id="build-stage-{i}" data-stage><span class="build3d__step-num">Stage {i:02d} of {n:02d}</span>'
+        f'<h3>{t}</h3><p>{d}</p></li>'
+        for i, (t, d) in enumerate(BUILD_STAGES, 1))
+    bar = "".join(
+        f'<li><a href="#build-stage-{i}"><span class="build3d__track"><span class="build3d__fill"></span></span>'
+        f'<span class="build3d__n">{i:02d}</span><span class="build3d__t">{t}</span></a></li>'
+        for i, (t, _) in enumerate(BUILD_STAGES, 1))
+    return f"""<section class="section build3d" data-build3d aria-labelledby="build3d-title">
+  <div class="container">
+    <div class="section-head">
+      <span class="label">How a facility comes together</span>
+      <h2 id="build3d-title">Scroll to build an industrial facility, stage by stage.</h2>
+      <p class="lead">An illustrative concept model of a steel-framed industrial building with a G+2 office annex. It shows the typical order of EPC work. It is not a depiction of a specific Procon project.</p>
+    </div>
+    <div class="build3d__layout">
+      <div class="build3d__sticky">
+        <div class="build3d__view">
+          <img class="build3d__fallback" src="{p.asset('img/build3d/complete.png')}" width="1198" height="758" loading="lazy"
+               alt="Illustration of the completed concept building: a steel portal-frame shed with roof sheeting, wall cladding, an overhead crane, a three-storey office annex and a utility yard.">
+          <canvas class="build3d__canvas" role="img" aria-label="Illustrative concept model of an industrial building"></canvas>
+          <div class="build3d__tools" role="group" aria-label="Model view">
+            <button type="button" class="build3d__btn" data-rotate aria-describedby="build3d-rot-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>Rotate</button>
+            <button type="button" class="build3d__btn" data-blueprint aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Blueprint</button>
+            <span class="visually-hidden" id="build3d-rot-hint">Each press turns the model by 45 degrees. Left and right arrow keys turn it either way. You can also drag the model sideways.</span>
+          </div>
+          <div class="build3d__card" aria-hidden="true"><span class="build3d__card-num">Stage 01 of {n:02d}</span><strong class="build3d__card-title">{BUILD_STAGES[0][0]}</strong><span class="build3d__card-text">{BUILD_STAGES[0][1]}</span></div>
+        </div>
+        <nav class="build3d__progress" aria-label="Construction stages"><ol class="build3d__bar">{bar}</ol></nav>
+      </div>
+      <ol class="build3d__steps">{stages}</ol>
+    </div>
+  </div>
+</section>
+<script src="{p.asset('js/build3d.js')}?v={asset_version(ROOT, 'js/build3d.js')}" defer></script>
+"""
+
+
 def home():
     p = Page("", "Procon Infra LLP | Engineering, Procurement & Construction",
              "Procon Infra LLP is an integrated EPC company delivering industrial and infrastructure projects across civil, PEB and structural steel, composite construction and MEP. Part of Royal Fab Group.")
@@ -205,6 +255,8 @@ def home():
     {epc_graphic(p)}
   </div>
 </section>
+
+{build3d_section(p)}
 
 <section class="section">
   <div class="container">
@@ -476,8 +528,22 @@ def numbered_cards(items, cols="grid-4"):
     return f'<div class="{cols}">{"".join(out)}</div>'
 
 
+STEP_ICONS = {
+    "Planning": "drawing", "Earthwork": "shovel", "Foundations": "layers", "Structural works": "building",
+    "Finishing & externals": "tool", "Quality & handover": "shield",
+    "Plate cutting": "tool", "Fit-up & tack welding": "ruler", "Diaphragms & stiffeners": "layers",
+    "Submerged arc welding": "bolt", "Shear stud welding": "gear", "Inspection & camber check": "test",
+    "Coordinate": "people", "Design": "drawing", "Optimise": "target", "Execute": "tool", "Deliver": "status",
+}
+
+
+def step_icon(name):
+    ic = STEP_ICONS.get(name)
+    return f'<span class="step-icon">{ICONS[ic]}</span>' if ic else ""
+
+
 def steps(items, mod=""):
-    lis = "".join(f'<li><span class="num num--sm">{i:02d}</span><h3>{t}</h3><p>{d}</p></li>' for i, (t, d) in enumerate(items, 1))
+    lis = "".join(f'<li><div class="step-top"><span class="num num--sm">{i:02d}</span>{step_icon(t)}</div><h3>{t}</h3><p>{d}</p></li>' for i, (t, d) in enumerate(items, 1))
     return f'<ol class="steps {mod}">{lis}</ol>'
 
 
@@ -532,9 +598,9 @@ def peb():
         return f"""<section class="section section--mist" id="process"><div class="container">
   <div class="section-head"><span class="label">Our end-to-end process</span><h2>From design to handover.</h2></div>
   <ol class="timeline">
-    <li><span class="num">01</span><div><h3>Design → Detailing</h3></div><div><ul class="bullets"><li>Design inputs converted into coordinated GA and shop drawings</li><li>Advanced 3D modelling and connection detailing for accuracy</li></ul></div><span class="stage-tag">Engineering</span></li>
-    <li><span class="num">02</span><div><h3>Fabrication → Dispatch</h3></div><div><ul class="bullets"><li>Controlled production in a high-capacity manufacturing facility</li><li>Cutting, drilling, welding, assembly, inspection and logistics</li></ul></div><span class="stage-tag">Procurement</span></li>
-    <li><span class="num">03</span><div><h3>Erection → Handover</h3></div><div><ul class="bullets"><li>Safe erection with precision alignment and bolting</li><li>Envelope closure, inspections and snag-free handover</li></ul></div><span class="stage-tag">Construction</span></li>
+    <li><span class="num">01</span><div class="t-main"><span class="t-icon">{ICONS['drawing']}</span><div><h3>Design → Detailing</h3></div></div><div><ul class="bullets"><li>Design inputs converted into coordinated GA and shop drawings</li><li>Advanced 3D modelling and connection detailing for accuracy</li></ul></div><span class="stage-tag">Engineering</span></li>
+    <li><span class="num">02</span><div class="t-main"><span class="t-icon">{ICONS['gear']}</span><div><h3>Fabrication → Dispatch</h3></div></div><div><ul class="bullets"><li>Controlled production in a high-capacity manufacturing facility</li><li>Cutting, drilling, welding, assembly, inspection and logistics</li></ul></div><span class="stage-tag">Procurement</span></li>
+    <li><span class="num">03</span><div class="t-main"><span class="t-icon">{ICONS['crane']}</span><div><h3>Erection → Handover</h3></div></div><div><ul class="bullets"><li>Safe erection with precision alignment and bolting</li><li>Envelope closure, inspections and snag-free handover</li></ul></div><span class="stage-tag">Construction</span></li>
   </ol>
 </div></section>"""
 
@@ -700,7 +766,11 @@ def project_detail(i):
     next_x = PROJECTS[(i + 1) % len(PROJECTS)]
     status_cls = "status status--progress" if x["status_key"] == "in-progress" else "status"
     caps = "".join(f'<li><a href="{p.url("capabilities/" + c)}">{ICONS["cap-" + c]}<span>{cap(c)["name"]}</span></a></li>' for c in x["caps"])
-    loc = f'<div><dt>Location</dt><dd>{x["location"]}</dd></div>' if x.get("location") else ""
+    def fact(icon, label, value):
+        return f'<div><span class="fact-icon">{ICONS[icon]}</span><dt>{label}</dt><dd>{value}</dd></div>'
+    loc = fact("pin", "Location", x["location"]) if x.get("location") else ""
+    lead_visual = (f'<figure class="cs-hero__media media-std">{img(p, x["img"], x["alt"], "ratio-4x3", eager=True)}</figure>'
+                   if PHOTOS else f'<div class="cs-hero__art" aria-hidden="true">{ICONS["cap-" + x["caps"][0]]}</div>')
     gallery_html = ""
     if PHOTOS:
         gallery_html = f"""<section class="cs-section" aria-labelledby="gallery-h"><h2 id="gallery-h" class="cs-section__title">Gallery</h2>
@@ -713,16 +783,22 @@ def project_detail(i):
 <section class="cs-hero on-dark">
   <div class="blueprint" aria-hidden="true"></div>
   <div class="container" style="position:relative;z-index:1">
-    {breadcrumb(p, [('Projects', 'projects'), (x['client'], None)])}
-    <div class="proj-card__top"><span class="{status_cls}">{x['status']}</span><span class="tag tag--dark">{x['sector']}</span></div>
-    <h1>{x['client']}</h1>
-    <p class="lead">{x['type']}</p>
+    <div class="cs-hero__grid">
+      <div>
+        {breadcrumb(p, [('Projects', 'projects'), (x['client'], None)])}
+        <div class="proj-card__top"><span class="{status_cls}">{x['status']}</span><span class="tag tag--dark">{x['sector']}</span></div>
+        <h1>{x['client']}</h1>
+        <p class="lead">{x['type']}</p>
+      </div>
+      {lead_visual}
+    </div>
+    <h2 class="visually-hidden">Key project facts</h2>
     <dl class="facts-bar">
-      <div><dt>Client</dt><dd>{x['client']}</dd></div>
-      <div><dt>Sector</dt><dd>{x['sector']}</dd></div>
-      <div><dt>Project type</dt><dd>{x['type']}</dd></div>
-      <div><dt>Scope</dt><dd>{x['scope']}</dd></div>
-      <div><dt>Status</dt><dd>{x['status']}</dd></div>
+      {fact("building", "Client", x['client'])}
+      {fact("tag", "Sector", x['sector'])}
+      {fact("drawing", "Project type", x['type'])}
+      {fact("scope", "Scope", x['scope'])}
+      {fact("status", "Status", x['status'])}
       {loc}
     </dl>
   </div>
@@ -733,10 +809,10 @@ def project_detail(i):
       <section class="cs-section" aria-labelledby="challenge-h"><span class="cs-section__num">01</span><h2 id="challenge-h" class="cs-section__title">Challenge</h2>
         {pending("The client's brief and the main constraints of the project, such as programme, site or loads.")}</section>
       <section class="cs-section" aria-labelledby="scope-h"><span class="cs-section__num">02</span><h2 id="scope-h" class="cs-section__title">Scope</h2>
-        <p class="lead">{x['scope']}.</p></section>
-      <section class="cs-section" aria-labelledby="delivery-h"><span class="cs-section__num">03</span><h2 id="delivery-h" class="cs-section__title">Delivery</h2>
+        <p class="lead">{x['scope']}.</p>
+        <h3 class="cs-sub">How it was delivered</h3>
         {pending("How Procon engineered, procured and built the project, and how the stages were coordinated.")}</section>
-      <section class="cs-section" aria-labelledby="outcome-h"><span class="cs-section__num">04</span><h2 id="outcome-h" class="cs-section__title">Outcome</h2>
+      <section class="cs-section" aria-labelledby="outcome-h"><span class="cs-section__num">03</span><h2 id="outcome-h" class="cs-section__title">Outcome</h2>
         <p class="lead">Status: {x['status'].lower()}.</p>
         <div class="unverified"><span class="unverified__tag">Pending verification</span><p>{x['credential_label']}: {x['credential'].rstrip('*')}. This figure is shown on the old website and will be confirmed before it is published as a result.</p></div></section>
       {gallery_html}
@@ -776,9 +852,10 @@ def process():
     p = Page("process", "Our Process | Procon Infra LLP",
              "A structured nine-stage delivery framework from project kick-off to handover, aligning engineering, procurement, construction, quality and safety.", current="process")
     lis = []
+    stage_icons = ["flag", "drawing", "box", "tool", "crane", "bolt", "test", "gear", "key"]
     for i, (t, tag, d, bl) in enumerate(PROCESS, 1):
         bullets = f'<ul class="bullets">{"".join(f"<li>{b}</li>" for b in bl)}</ul>' if bl else "<div></div>"
-        lis.append(f'<li class="reveal"><span class="num">{i:02d}</span><div><h3>{t}</h3><p>{d}</p></div>{bullets}<span class="stage-tag">{tag}</span></li>')
+        lis.append(f'<li class="reveal"><span class="num">{i:02d}</span><div class="t-main"><span class="t-icon">{ICONS[stage_icons[i - 1]]}</span><div><h3>{t}</h3><p>{d}</p></div></div>{bullets}<span class="stage-tag">{tag}</span></li>')
     pillars = [("Integrated approach", "Civil, structural, MEP. One team, one goal.", "layers"), ("Planned execution", "Right plan, right resources.", "target"),
                ("Quality & safety focused", "Zero compromise, every step.", "shield"), ("On-time delivery", "Commitment delivered, every time.", "clock")]
     pil = "".join(f'<li>{ICONS[ic]}<h3>{t}</h3><p>{d}</p></li>' for t, d, ic in pillars)
@@ -793,7 +870,7 @@ def process():
 <section class="section section--tight">
   <div class="container"><ul class="icon-row icon-row--4">{pil}</ul></div>
 </section>
-<section class="section section--mist">
+<section class="section section--mist section--grid">
   <div class="container">
     <div class="section-head section-head--row">
       <div><span class="label">The nine-stage methodology</span><h2>From kick-off to handover.</h2></div>
