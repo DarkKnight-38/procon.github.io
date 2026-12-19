@@ -1,0 +1,12 @@
+# Old site URLs -> new URLs (Netlify / Cloudflare Pages format)
+/services/index.html                    /capabilities/                          301
+/services/civil-infrastructure.html     /capabilities/civil-infrastructure/     301
+/services/peb-structural-steel.html     /capabilities/peb-structural-steel/     301
+/services/composite-construction.html   /capabilities/composite-construction/   301
+/services/mep-utility.html              /capabilities/mep-utilities/            301
+/services/*                             /capabilities/                          301
+/about.html                             /about/                                 301
+/process.html                           /process/                               301
+/projects.html                          /projects/                              301
+/why-procon.html                        /why-procon/                            301
+/contact.html                           /contact/                               301
